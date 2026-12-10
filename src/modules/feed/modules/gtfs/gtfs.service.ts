@@ -99,6 +99,11 @@ export class GtfsService implements FeedProvider {
 
   async sync(opts?: SyncOptions): Promise<void> {
     await this.syncService.import(opts)
+    await Promise.all(
+      ["agencyBounds", "feedInfo", "lastSync"].map((key) =>
+        this.cache.invalidate(key),
+      ),
+    )
   }
 
   async getLastSync(): Promise<Date | null> {

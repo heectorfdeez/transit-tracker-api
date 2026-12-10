@@ -21,12 +21,17 @@ function mockInMemoryCacheable(): MockProxy<Cacheable> {
     entries.set(key, value)
     return true
   })
+  cacheManager.delete.mockImplementation(async (key: string) => {
+    return entries.delete(key)
+  })
 
   return cacheManager
 }
 
 describe("GtfsService", () => {
   let db: MockProxy<GtfsDbService>
+  let cacheManager: MockProxy<Cacheable>
+  let syncService: MockProxy<GtfsSyncService>
   let gtfsService: GtfsService
 
   beforeEach(() => {
@@ -39,17 +44,28 @@ describe("GtfsService", () => {
     dateTime.now.mockReturnValue(new Date("2026-11-10T20:00:00Z"))
 
     db = mock<GtfsDbService>()
+    cacheManager = mockInMemoryCacheable()
+    syncService = mock<GtfsSyncService>()
 
     gtfsService = new GtfsService(
       feedContext,
-      new FeedCacheService(mockInMemoryCacheable(), feedContext),
+      new FeedCacheService(cacheManager, feedContext),
       db,
-      mock<GtfsSyncService>(),
+      syncService,
       mock<GtfsRealtimeService>(),
       mock<GtfsMetricsService>(),
       dateTime,
       mockDeep<PinoLogger>(),
     )
+  })
+
+  it("invalidates feed metadata caches after a successful sync", async () => {
+    await gtfsService.sync()
+
+    expect(syncService.import).toHaveBeenCalledOnce()
+    expect(cacheManager.delete).toHaveBeenCalledWith("testfeed-agencyBounds")
+    expect(cacheManager.delete).toHaveBeenCalledWith("testfeed-feedInfo")
+    expect(cacheManager.delete).toHaveBeenCalledWith("testfeed-lastSync")
   })
 
   describe("getScheduleForRouteAtStop", () => {

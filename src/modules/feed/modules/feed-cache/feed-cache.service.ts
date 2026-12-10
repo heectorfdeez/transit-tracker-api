@@ -131,4 +131,8 @@ export class FeedCacheService {
 
     return promise as Promise<DeepReadonly<T>>
   }
+
+  async invalidate(key: string): Promise<void> {
+    await this.cacheManager.delete(`${this.feedCode}-${key}`)
+  }
 }
