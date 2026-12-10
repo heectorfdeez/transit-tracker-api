@@ -28,4 +28,16 @@ describe("GtfsValidatorService", () => {
       errors: ["calendar.txt row 2 is missing required end_date"],
     })
   })
+
+  it("accepts end_date when the CSV header has trailing whitespace", async () => {
+    await writeFile(
+      join(directory, "calendar.txt"),
+      "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date   \nweekday,1,1,1,1,1,0,0,20260101,20260101   \n",
+    )
+
+    await expect(service.validateFeed(directory)).resolves.toEqual({
+      isValid: true,
+      errors: [],
+    })
+  })
 })

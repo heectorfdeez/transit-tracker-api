@@ -66,6 +66,17 @@ describe("GtfsSyncService import", () => {
     )
   }
 
+  async function importCalendar(contents: string, client: any) {
+    const filePath = join(directory, "calendar.txt")
+    await writeFile(filePath, contents)
+    return (createService() as any).importGtfsFile(
+      client,
+      "calendar",
+      filePath,
+      (row: any) => ({ end_date: row.end_date }),
+    )
+  }
+
   describe("with COPY", () => {
     it("rejects instead of crashing when the CSV cannot be parsed", async () => {
       const { client } = createCopyClient()
@@ -97,6 +108,12 @@ describe("GtfsSyncService import", () => {
       const { client, insertedValues } = createInsertClient()
       await importAgency("agency_id,agency_name\n1,TTC,extra\n", client)
       expect(insertedValues()).toEqual(["test", "1", "TTC"])
+    })
+
+    it("trims padded calendar headers and values", async () => {
+      const { client, insertedValues } = createInsertClient()
+      await importCalendar("end_date   \n20261210   \n", client)
+      expect(insertedValues()).toEqual(["test", "20261210"])
     })
   })
 })
