@@ -1,4 +1,4 @@
-app = "transit-tracker-api"
+app = "transit-tracker-api-mobility"
 primary_region = "sjc"
 swap_size_mb = 512
 
