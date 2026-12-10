@@ -15,6 +15,7 @@ export class GtfsValidatorService {
   async validateFeed(directory: string): Promise<ValidationResult> {
     const results: ValidationResult[] = await Promise.all([
       this.validateServiceDates(directory),
+      this.validateCalendarEndDates(directory),
     ])
 
     const isValid = results.every((result) => result.isValid)
@@ -55,6 +56,30 @@ export class GtfsValidatorService {
         errors: [
           `Earliest service date (${earliestServiceDate.toISOString().slice(0, 10)}) is in the future`,
         ],
+      }
+    }
+
+    return { isValid: true, errors: [] }
+  }
+
+  private async validateCalendarEndDates(
+    directory: string,
+  ): Promise<ValidationResult> {
+    const filePath = `${directory}/calendar.txt`
+    if (!fs.existsSync(filePath)) {
+      return { isValid: true, errors: [] }
+    }
+
+    let rowNumber = 1
+    for await (const row of parseFile(filePath, CSV_PARSE_OPTIONS)) {
+      rowNumber++
+      if (typeof row.end_date !== "string" || row.end_date.trim() === "") {
+        return {
+          isValid: false,
+          errors: [
+            `calendar.txt row ${rowNumber} is missing required end_date`,
+          ],
+        }
       }
     }
 
