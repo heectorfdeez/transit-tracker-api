@@ -283,7 +283,7 @@ export class GtfsService implements FeedProvider {
     stopId: string,
   ): Promise<ReadonlyArray<DeepReadonly<StopRoute>>> {
     return this.cache.cached(
-      `routesForStop-v3-${stopId}`,
+      `routesForStop-v4-${stopId}`,
       async () => {
         const routes = await listRoutesForStop.run(
           {
