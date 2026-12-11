@@ -151,6 +151,8 @@ describe("GtfsService", () => {
       )
       const [query, parameters] = db.query.mock.calls[0]
       expect(query).not.toContain(":stopId!")
+      expect(query).toContain("WHERE stop_times.stop_id = $1")
+      expect(query).not.toContain("stop_id = :$1")
       expect(parameters).toEqual(["15410"])
     })
   })

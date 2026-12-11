@@ -28,7 +28,7 @@ const listRoutesForStopIR: any = {
       name: "stopId",
       required: true,
       transform: { type: "scalar" },
-      locs: [{ a: 1719, b: 1726 }],
+      locs: [{ a: 1718, b: 1725 }],
     },
   ],
   statement: `WITH route_stop_trips AS (
