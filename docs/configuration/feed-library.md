@@ -6,7 +6,7 @@ Some feeds require an API key. Where that's the case, the snippet uses a `YOUR_A
 
 ## Custom Mobility REST API
 
-The `server` provider connects to a self-hosted Mobility API. Its base URL must serve `GET /stops` and `GET /stops/nearby?latitude=...&longitude=...` and return a JSON object with a `data` array. Stop records need `id`, `description`, `latitude`, and `longitude`; nearby results can also include `lines` and realtime `arrivals`. The request timeout defaults to 15 seconds and can be overridden with `timeout`.
+The `server` provider connects to a self-hosted Mobility API. Its base URL must serve `GET /stops` and `GET /stops/nearby?latitude=...&longitude=...` and return a JSON object with a `data` array. Stop records need `id`, `description`, `latitude`, and `longitude`; nearby results can also include `lines` and realtime `arrivals`. The stop list is cached for 30 minutes, nearby-stop responses for 15 seconds, and request timeout defaults to 10 seconds (overridable with `timeout`). Nearby requests include `limit=1`.
 
 ```yaml
 feeds:
@@ -28,7 +28,27 @@ feeds:
   st:
     name: Puget Sound Region
     description: All transit agencies in the Puget Sound region
-    serviceArea: [[[-122.97713,47.071983],[-123.01475,48.535065],[-122.9441,48.59793],[-121.633194,48.26319],[-121.60341,48.255344],[-121.6016,48.25484],[-121.60102,48.251865],[-121.601,48.25134],[-121.6923,47.85279],[-121.78612,47.491642],[-121.98235,47.199947],[-122.57929,46.933628],[-122.58955,46.93304],[-122.91552,46.979607],[-122.931404,46.98552],[-122.97713,47.071983]]]
+    serviceArea:
+      [
+        [
+          [-122.97713, 47.071983],
+          [-123.01475, 48.535065],
+          [-122.9441, 48.59793],
+          [-121.633194, 48.26319],
+          [-121.60341, 48.255344],
+          [-121.6016, 48.25484],
+          [-121.60102, 48.251865],
+          [-121.601, 48.25134],
+          [-121.6923, 47.85279],
+          [-121.78612, 47.491642],
+          [-121.98235, 47.199947],
+          [-122.57929, 46.933628],
+          [-122.58955, 46.93304],
+          [-122.91552, 46.979607],
+          [-122.931404, 46.98552],
+          [-122.97713, 47.071983],
+        ],
+      ]
     onebusaway:
       baseUrl: https://api.pugetsound.onebusaway.org
       apiKey: YOUR_API_KEY
@@ -47,7 +67,26 @@ feeds:
   sdmts:
     name: San Diego Metropolitan Transit System
     description: San Diego, California
-    serviceArea: [[[-117.12424,32.53477],[-116.01363,32.62708],[-116.30687,33.3423],[-117.34011,33.13268],[-117.30611,33.01877],[-117.27216,32.88384],[-117.2855,32.8198],[-117.25596,32.77281],[-117.26628,32.7141],[-117.24624,32.65059],[-117.21908,32.67666],[-117.16937,32.6634],[-117.14574,32.61354],[-117.1296,32.53777],[-117.12424,32.53477]]]
+    serviceArea:
+      [
+        [
+          [-117.12424, 32.53477],
+          [-116.01363, 32.62708],
+          [-116.30687, 33.3423],
+          [-117.34011, 33.13268],
+          [-117.30611, 33.01877],
+          [-117.27216, 32.88384],
+          [-117.2855, 32.8198],
+          [-117.25596, 32.77281],
+          [-117.26628, 32.7141],
+          [-117.24624, 32.65059],
+          [-117.21908, 32.67666],
+          [-117.16937, 32.6634],
+          [-117.14574, 32.61354],
+          [-117.1296, 32.53777],
+          [-117.12424, 32.53477],
+        ],
+      ]
     onebusaway:
       baseUrl: https://realtime.sdmts.com/api
       apiKey: YOUR_API_KEY
@@ -64,7 +103,16 @@ feeds:
   nymtabus:
     name: NY MTA Buses
     description: New York City, New York, USA
-    serviceArea: [[[-74.2197,41.11954],[-74.2197,40.39157],[-72.52833,40.39157],[-72.52833,41.11954],[-74.2197,41.11954]]]
+    serviceArea:
+      [
+        [
+          [-74.2197, 41.11954],
+          [-74.2197, 40.39157],
+          [-72.52833, 40.39157],
+          [-72.52833, 41.11954],
+          [-74.2197, 41.11954],
+        ],
+      ]
     onebusaway:
       baseUrl: https://bustime.mta.info
       apiKey: YOUR_API_KEY
@@ -86,19 +134,19 @@ feeds:
         url: https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip
       rtTripUpdates:
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace
-          routeIds: ["A","C","E","H"]
+          routeIds: ["A", "C", "E", "H"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm
-          routeIds: ["B","D","F","FX","M","FS"]
+          routeIds: ["B", "D", "F", "FX", "M", "FS"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g
           routeIds: ["G"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz
-          routeIds: ["J","Z"]
+          routeIds: ["J", "Z"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw
-          routeIds: ["N","Q","R","W"]
+          routeIds: ["N", "Q", "R", "W"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l
           routeIds: ["L"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs
-          routeIds: ["1","2","3","4","5","6","6X","7","7X","GS"]
+          routeIds: ["1", "2", "3", "4", "5", "6", "6X", "7", "7X", "GS"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si
           routeIds: ["SI"]
 ```
@@ -205,7 +253,27 @@ feeds:
   vbb:
     name: VBB
     description: Berlin, Germany
-    serviceArea: [[[11.044298,53.778732],[11.277453,53.104374],[11.625322,52.122395],[11.63004,52.109203],[11.987085,51.47751],[12.931404,50.839245],[14.805488,50.904495],[17.037088,51.09808],[14.169586,53.949837],[14.022905,54.03529],[13.959447,54.06598],[13.83143,54.116756],[13.773084,54.138763],[13.077321,54.308624],[12.487015,54.251015],[11.044298,53.778732]]]
+    serviceArea:
+      [
+        [
+          [11.044298, 53.778732],
+          [11.277453, 53.104374],
+          [11.625322, 52.122395],
+          [11.63004, 52.109203],
+          [11.987085, 51.47751],
+          [12.931404, 50.839245],
+          [14.805488, 50.904495],
+          [17.037088, 51.09808],
+          [14.169586, 53.949837],
+          [14.022905, 54.03529],
+          [13.959447, 54.06598],
+          [13.83143, 54.116756],
+          [13.773084, 54.138763],
+          [13.077321, 54.308624],
+          [12.487015, 54.251015],
+          [11.044298, 53.778732],
+        ],
+      ]
     gtfs:
       static:
         url: https://www.vbb.de/fileadmin/user_upload/VBB/Dokumente/API-Datensaetze/gtfs-mastscharf/GTFS.zip
@@ -220,7 +288,30 @@ feeds:
   mvg:
     name: MVG
     description: Munich, Germany
-    serviceArea: [[[11.32068,48.16715],[11.31867,48.15862],[11.34347,48.11251],[11.34876,48.10802],[11.51655,48.03436],[11.52718,48.03314],[11.72352,48.06547],[11.73377,48.0739],[11.73549,48.10726],[11.73535,48.10892],[11.72865,48.13829],[11.72847,48.13894],[11.6846,48.26667],[11.67641,48.27302],[11.67634,48.27304],[11.67074,48.27366],[11.44164,48.26647],[11.4316,48.26298],[11.32068,48.16715]]]
+    serviceArea:
+      [
+        [
+          [11.32068, 48.16715],
+          [11.31867, 48.15862],
+          [11.34347, 48.11251],
+          [11.34876, 48.10802],
+          [11.51655, 48.03436],
+          [11.52718, 48.03314],
+          [11.72352, 48.06547],
+          [11.73377, 48.0739],
+          [11.73549, 48.10726],
+          [11.73535, 48.10892],
+          [11.72865, 48.13829],
+          [11.72847, 48.13894],
+          [11.6846, 48.26667],
+          [11.67641, 48.27302],
+          [11.67634, 48.27304],
+          [11.67074, 48.27366],
+          [11.44164, 48.26647],
+          [11.4316, 48.26298],
+          [11.32068, 48.16715],
+        ],
+      ]
     mvg: {}
 ```
 

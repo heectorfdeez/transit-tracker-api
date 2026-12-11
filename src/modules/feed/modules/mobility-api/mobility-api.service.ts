@@ -136,6 +136,7 @@ export class MobilityApiService implements FeedProvider {
       {
         latitude: String(latitude),
         longitude: String(longitude),
+        limit: "1",
       },
     )
     return response.data
@@ -205,7 +206,7 @@ export class MobilityApiService implements FeedProvider {
     return this.cache.cached(
       "allStops",
       async () => (await this.fetchStops()).map((stop) => this.mapStop(stop)),
-      ms("24h"),
+      ms("30m"),
     )
   }
 

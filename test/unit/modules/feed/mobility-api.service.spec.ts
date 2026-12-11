@@ -22,7 +22,10 @@ function createService() {
   const dateTime = mock<DateTimeService>()
   dateTime.now.mockReturnValue(new Date("2026-12-11T08:00:00.000Z"))
 
-  return new MobilityApiService(feedContext, cache, dateTime)
+  return {
+    service: new MobilityApiService(feedContext, cache, dateTime),
+    cacheable,
+  }
 }
 
 describe("MobilityApiService", () => {
@@ -99,7 +102,7 @@ describe("MobilityApiService", () => {
   })
 
   it("uses the configured base path to fetch stops and calculate bounds", async () => {
-    const service = createService()
+    const { service } = createService()
 
     await expect(service.getAgencyBounds()).resolves.toEqual([
       -5.6673507, 43.5313331, -5.6467741, 43.5383032,
@@ -111,7 +114,7 @@ describe("MobilityApiService", () => {
   })
 
   it("maps nearby arrivals into the feed provider trip shape", async () => {
-    const service = createService()
+    const { service } = createService()
 
     await expect(
       service.getUpcomingTripsForRoutesAtStops([
@@ -138,5 +141,17 @@ describe("MobilityApiService", () => {
     expect(nearbyUrl.pathname).toBe("/api/bus/stops/nearby")
     expect(nearbyUrl.searchParams.get("latitude")).toBe("43.5313331")
     expect(nearbyUrl.searchParams.get("longitude")).toBe("-5.6467741")
+    expect(nearbyUrl.searchParams.get("limit")).toBe("1")
+  })
+
+  it("caches the stop list for 30 minutes", async () => {
+    const { service, cacheable } = createService()
+    await service.listStops()
+
+    expect(cacheable.set).toHaveBeenCalledWith(
+      "bus-allStops",
+      expect.any(Array),
+      30 * 60 * 1000,
+    )
   })
 })
