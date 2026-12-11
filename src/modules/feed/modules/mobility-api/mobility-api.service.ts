@@ -39,6 +39,13 @@ const busSchema = z.object({
   time: z.union([z.string(), z.number()]),
 })
 
+const tripSchema = z.object({
+  id: entityIdSchema,
+  description: z.string().nullable().optional(),
+  destination: z.string().nullable().optional(),
+  isOutbound: z.boolean().nullable().optional(),
+})
+
 const arrivalSchema = z.object({
   lineId: entityIdSchema,
   tripId: entityIdSchema,
@@ -56,15 +63,7 @@ const lineSchema = z.object({
     .object({ background: z.string().nullable().optional() })
     .nullable()
     .optional(),
-  trips: z
-    .array(
-      z.object({
-        id: entityIdSchema,
-        description: z.string().nullable().optional(),
-        destination: z.string().nullable().optional(),
-      }),
-    )
-    .optional(),
+  trips: z.array(tripSchema).optional(),
 })
 
 const nearbyStopSchema = stopSchema.extend({
@@ -78,6 +77,8 @@ const nearbyStopsResponseSchema = z.object({
 
 type MobilityStop = z.infer<typeof stopSchema>
 type MobilityNearbyStop = DeepReadonly<z.infer<typeof nearbyStopSchema>>
+
+const routeLabelCollator = new Intl.Collator("es", { numeric: true })
 
 @Injectable()
 @RegisterFeedProvider("server")
@@ -238,18 +239,50 @@ export class MobilityApiService implements FeedProvider {
       return []
     }
 
-    return (nearbyStop.lines ?? []).map((line) => ({
-      routeId: String(line.id),
-      name: line.code || line.description || "Unnamed route",
-      color: line.color?.background || null,
-      headsigns: [
-        ...new Set(
-          (line.trips ?? [])
-            .map((trip) => trip.destination?.trim())
-            .filter((destination): destination is string => !!destination),
-        ),
-      ],
-    }))
+    return (nearbyStop.lines ?? [])
+      .flatMap((line): StopRoute[] => {
+        const headsignsByDirection = new Map<boolean, Set<string>>()
+
+        for (const trip of line.trips ?? []) {
+          const outbound = trip.isOutbound === true
+          const headsigns =
+            headsignsByDirection.get(outbound) ?? new Set<string>()
+          const destination = trip.destination?.trim()
+
+          if (destination) {
+            headsigns.add(destination)
+          }
+
+          headsignsByDirection.set(outbound, headsigns)
+        }
+
+        const route = {
+          routeId: String(line.id),
+          name: line.code || line.description || "Unnamed route",
+          color: line.color?.background || null,
+        }
+
+        if (headsignsByDirection.size === 0) {
+          return [{ ...route, direction: null, headsigns: [] }]
+        }
+
+        return Array.from(
+          headsignsByDirection,
+          ([outbound, headsigns]): StopRoute => ({
+            ...route,
+            direction: outbound ? "outbound" : "inbound",
+            headsigns: Array.from(headsigns).sort((a, b) =>
+              routeLabelCollator.compare(a, b),
+            ),
+          }),
+        )
+      })
+      .sort(
+        (a, b) =>
+          routeLabelCollator.compare(a.routeId, b.routeId) ||
+          (a.direction === "outbound" ? 0 : 1) -
+            (b.direction === "outbound" ? 0 : 1),
+      )
   }
 
   async getUpcomingTripsForRoutesAtStops(

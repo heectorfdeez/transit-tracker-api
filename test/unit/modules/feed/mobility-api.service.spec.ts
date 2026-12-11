@@ -149,6 +149,98 @@ describe("MobilityApiService", () => {
     expect(nearbyUrl.searchParams.get("limit")).toBe("1")
   })
 
+  it("splits routes by outbound flag and sorts routes by ID and headsigns", async () => {
+    const { service } = createService()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        Response.json({
+          data: [
+            {
+              id: 165,
+              description: "HOSPITAL DE CABUEÑES",
+              latitude: 43.5313331,
+              longitude: -5.6467741,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: [
+            {
+              id: 165,
+              description: "HOSPITAL DE CABUEÑES",
+              latitude: 43.5313331,
+              longitude: -5.6467741,
+              lines: [
+                {
+                  id: 99,
+                  code: "15",
+                  trips: [
+                    {
+                      id: 1,
+                      destination: "NUEVO ROCES",
+                      isOutbound: false,
+                    },
+                    {
+                      id: 2,
+                      destination: "HOSPITAL DE CABUEÑES",
+                      isOutbound: true,
+                    },
+                    {
+                      id: 3,
+                      destination: "AVILÉS",
+                      isOutbound: true,
+                    },
+                    {
+                      id: 4,
+                      destination: "HOSPITAL DE CABUEÑES",
+                      isOutbound: true,
+                    },
+                  ],
+                },
+                {
+                  id: 42,
+                  code: "B2",
+                  trips: [
+                    {
+                      id: 5,
+                      destination: "DESTINO",
+                      isOutbound: true,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      )
+
+    await expect(service.getRoutesForStop("165")).resolves.toEqual([
+      {
+        routeId: "42",
+        name: "B2",
+        color: null,
+        direction: "outbound",
+        headsigns: ["DESTINO"],
+      },
+      {
+        routeId: "99",
+        name: "15",
+        color: null,
+        direction: "outbound",
+        headsigns: ["AVILÉS", "HOSPITAL DE CABUEÑES"],
+      },
+      {
+        routeId: "99",
+        name: "15",
+        color: null,
+        direction: "inbound",
+        headsigns: ["NUEVO ROCES"],
+      },
+    ])
+  })
+
   it("caches the stop list for 30 minutes", async () => {
     const { service, cacheable } = createService()
     await service.listStops()
