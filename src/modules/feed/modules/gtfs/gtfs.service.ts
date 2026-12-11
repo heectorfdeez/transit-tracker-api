@@ -292,7 +292,7 @@ export class GtfsService implements FeedProvider {
     stopId: string,
   ): Promise<ReadonlyArray<DeepReadonly<StopRoute>>> {
     return this.cache.cached(
-      `routesForStop-v6-${stopId}`,
+      `routesForStop-v7-${stopId}`,
       async () => {
         const routes = await listRoutesForStop.run(
           {
@@ -399,7 +399,10 @@ export class GtfsService implements FeedProvider {
           endpoints.destination,
         )
         const reverseCandidate = lineCandidates.find((other) => {
-          if (other.route.routeId === routeId) {
+          if (
+            other.route.routeId === routeId ||
+            pairedRouteIds.has(other.route.routeId)
+          ) {
             return false
           }
 
@@ -430,10 +433,38 @@ export class GtfsService implements FeedProvider {
           outboundCandidate = reverseCandidate
           inboundCandidate = candidate
         } else {
-          ;[outboundCandidate, inboundCandidate] = [
-            candidate,
-            reverseCandidate,
-          ].sort((a, b) => a.route.routeId.localeCompare(b.route.routeId))
+          const score = (
+            routeCandidate: RouteDirectionCandidate,
+            direction: RouteDirection,
+          ) => {
+            const candidateHeadsigns = new Set(
+              routeCandidate.route.headsigns.map((headsign) =>
+                this.normalizeRouteEndpoint(headsign),
+              ),
+            )
+            const knownHeadsigns = directionHeadsigns.get(direction)!
+            return Array.from(candidateHeadsigns).filter((headsign) =>
+              knownHeadsigns.has(headsign),
+            ).length
+          }
+
+          const candidateAsOutboundScore =
+            score(candidate, "outbound") + score(reverseCandidate, "inbound")
+          const reverseAsOutboundScore =
+            score(reverseCandidate, "outbound") + score(candidate, "inbound")
+
+          if (candidateAsOutboundScore > reverseAsOutboundScore) {
+            outboundCandidate = candidate
+            inboundCandidate = reverseCandidate
+          } else if (reverseAsOutboundScore > candidateAsOutboundScore) {
+            outboundCandidate = reverseCandidate
+            inboundCandidate = candidate
+          } else {
+            ;[outboundCandidate, inboundCandidate] = [
+              candidate,
+              reverseCandidate,
+            ].sort((a, b) => a.route.routeId.localeCompare(b.route.routeId))
+          }
         }
 
         routeDirections.set(outboundCandidate.route.routeId, "outbound")

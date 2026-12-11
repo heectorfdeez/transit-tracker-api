@@ -137,8 +137,131 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v6-15211",
+        "testfeed-routesForStop-v7-15211",
       )
+    })
+
+    it("keeps C6 short-turn variants in the correct direction at intermediate stops", async () => {
+      db.query.mockResolvedValue({
+        rows: [
+          {
+            route_id: "20T0015C6",
+            route_ids: ["20T0015C6"],
+            route_name: "C6",
+            route_long_name: "Oviedo - L'infiestu Apd",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Infiesto Apeadero", "Nava", "Pola de Siero"],
+          },
+          {
+            route_id: "20T0016C6",
+            route_ids: ["20T0016C6"],
+            route_name: "C6",
+            route_long_name: "L'infiestu Apd - Oviedo",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Oviedo"],
+          },
+          {
+            route_id: "20T0025C6",
+            route_ids: ["20T0025C6"],
+            route_name: "C6",
+            route_long_name: "Nava - El Berrón",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["El Berrón"],
+          },
+          {
+            route_id: "20T0026C6",
+            route_ids: ["20T0026C6"],
+            route_name: "C6",
+            route_long_name: "El Berrón - Nava",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Nava", "Pola de Siero"],
+          },
+          {
+            route_id: "20T0109C6",
+            route_ids: ["20T0109C6"],
+            route_name: "C6",
+            route_long_name: "El Berrón - L'infiestu Apd",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Infiesto Apeadero"],
+          },
+          {
+            route_id: "20T0110C6",
+            route_ids: ["20T0110C6"],
+            route_name: "C6",
+            route_long_name: "L'infiestu Apd - El Berrón",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["El Berrón"],
+          },
+          {
+            route_id: "20T0114C6",
+            route_ids: ["20T0114C6"],
+            route_name: "C6",
+            route_long_name: "El Berrón - Nava",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Nava"],
+          },
+          {
+            route_id: "20T0115C6",
+            route_ids: ["20T0115C6"],
+            route_name: "C6",
+            route_long_name: "El Berrón - L'infiestu Apd",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["Infiesto Apeadero"],
+          },
+          {
+            route_id: "20T0120C6",
+            route_ids: ["20T0120C6"],
+            route_name: "C6",
+            route_long_name: "L'infiestu Apd - El Berrón",
+            stop_name: "Pola de Siero",
+            direction: null,
+            route_color: "#579BE2",
+            headsigns: ["El Berrón"],
+          },
+        ],
+        rowCount: 9,
+      })
+
+      await expect(gtfsService.getRoutesForStop("05513")).resolves.toEqual([
+        {
+          routeId: "20T0015C6",
+          routeIds: [
+            "20T0015C6",
+            "20T0026C6",
+            "20T0109C6",
+            "20T0114C6",
+            "20T0115C6",
+          ],
+          name: "C6",
+          direction: "outbound",
+          color: "579BE2",
+          headsigns: ["Infiesto Apeadero", "Nava", "Pola de Siero"],
+        },
+        {
+          routeId: "20T0016C6",
+          routeIds: ["20T0016C6", "20T0025C6", "20T0110C6", "20T0120C6"],
+          name: "C6",
+          direction: "inbound",
+          color: "579BE2",
+          headsigns: ["El Berrón", "Oviedo"],
+        },
+      ])
     })
 
     it("merges short-turn routes with the same destination", async () => {
@@ -199,7 +322,7 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v6-05211",
+        "testfeed-routesForStop-v7-05211",
       )
     })
 
@@ -231,7 +354,7 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v6-15410",
+        "testfeed-routesForStop-v7-15410",
       )
       const [query, parameters] = db.query.mock.calls[0]
       expect(query).not.toContain(":stopId!")
@@ -304,7 +427,7 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v6-stop",
+        "testfeed-routesForStop-v7-stop",
       )
     })
   })
