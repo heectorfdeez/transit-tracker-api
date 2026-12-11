@@ -225,18 +225,98 @@ describe("MobilityApiService", () => {
         headsigns: ["DESTINO"],
       },
       {
-        routeId: "99",
+        routeId: "99~outbound",
         name: "15",
         color: null,
         direction: "outbound",
         headsigns: ["AVILÉS", "HOSPITAL DE CABUEÑES"],
       },
       {
-        routeId: "99",
+        routeId: "99~inbound",
         name: "15",
         color: null,
         direction: "inbound",
         headsigns: ["NUEVO ROCES"],
+      },
+    ])
+  })
+
+  it("filters scheduled arrivals by the selected route direction", async () => {
+    const { service } = createService()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(
+        Response.json({
+          data: [
+            {
+              id: 165,
+              description: "HOSPITAL DE CABUEÑES",
+              latitude: 43.5313331,
+              longitude: -5.6467741,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: [
+            {
+              id: 165,
+              description: "HOSPITAL DE CABUEÑES",
+              latitude: 43.5313331,
+              longitude: -5.6467741,
+              arrivals: [
+                {
+                  lineId: 15,
+                  tripId: 1,
+                  buses: { next: { id: 501, time: "3" } },
+                },
+                {
+                  lineId: 15,
+                  tripId: 2,
+                  buses: { next: { id: 502, time: "4" } },
+                },
+              ],
+              lines: [
+                {
+                  id: 15,
+                  code: "15",
+                  trips: [
+                    {
+                      id: 1,
+                      destination: "HOSPITAL DE CABUEÑES",
+                      isOutbound: true,
+                    },
+                    {
+                      id: 2,
+                      destination: "NUEVO ROCES",
+                      isOutbound: false,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        }),
+      )
+
+    await expect(
+      service.getUpcomingTripsForRoutesAtStops([
+        { routeId: "15~inbound", stopId: "165" },
+      ]),
+    ).resolves.toEqual([
+      {
+        tripId: "2:502",
+        stopId: "165",
+        routeId: "15~inbound",
+        routeName: "15",
+        routeColor: null,
+        stopName: "HOSPITAL DE CABUEÑES",
+        headsign: "NUEVO ROCES",
+        directionId: null,
+        arrivalTime: new Date("2026-12-11T08:04:00.000Z"),
+        departureTime: new Date("2026-12-11T08:04:00.000Z"),
+        vehicle: "502",
+        isRealtime: true,
       },
     ])
   })

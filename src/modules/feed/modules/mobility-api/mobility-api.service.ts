@@ -79,6 +79,10 @@ type MobilityStop = z.infer<typeof stopSchema>
 type MobilityNearbyStop = DeepReadonly<z.infer<typeof nearbyStopSchema>>
 
 const routeLabelCollator = new Intl.Collator("es", { numeric: true })
+const directionRouteIdSeparator = "~"
+const directionRouteIdPattern = new RegExp(
+  `^(.*)${directionRouteIdSeparator}(outbound|inbound)$`,
+)
 
 @Injectable()
 @RegisterFeedProvider("server")
@@ -239,8 +243,8 @@ export class MobilityApiService implements FeedProvider {
       return []
     }
 
-    return (nearbyStop.lines ?? [])
-      .flatMap((line): StopRoute[] => {
+    const routeGroups = (nearbyStop.lines ?? [])
+      .flatMap((line): { lineId: string; route: StopRoute }[] => {
         const headsignsByDirection = new Map<boolean, Set<string>>()
 
         for (const trip of line.trips ?? []) {
@@ -256,33 +260,50 @@ export class MobilityApiService implements FeedProvider {
           headsignsByDirection.set(outbound, headsigns)
         }
 
+        const lineId = String(line.id)
         const route = {
-          routeId: String(line.id),
+          routeId: lineId,
           name: line.code || line.description || "Unnamed route",
           color: line.color?.background || null,
         }
 
         if (headsignsByDirection.size === 0) {
-          return [{ ...route, direction: null, headsigns: [] }]
+          return [
+            {
+              lineId,
+              route: { ...route, direction: null, headsigns: [] },
+            },
+          ]
         }
 
+        const isSplitByDirection = headsignsByDirection.size > 1
         return Array.from(
           headsignsByDirection,
-          ([outbound, headsigns]): StopRoute => ({
-            ...route,
-            direction: outbound ? "outbound" : "inbound",
-            headsigns: Array.from(headsigns).sort((a, b) =>
-              routeLabelCollator.compare(a, b),
-            ),
-          }),
+          ([outbound, headsigns]): { lineId: string; route: StopRoute } => {
+            const direction = outbound ? "outbound" : "inbound"
+            return {
+              lineId,
+              route: {
+                ...route,
+                routeId: isSplitByDirection
+                  ? `${lineId}${directionRouteIdSeparator}${direction}`
+                  : lineId,
+                direction,
+                headsigns: Array.from(headsigns).sort((a, b) =>
+                  routeLabelCollator.compare(a, b),
+                ),
+              },
+            }
+          },
         )
       })
       .sort(
         (a, b) =>
-          routeLabelCollator.compare(a.routeId, b.routeId) ||
-          (a.direction === "outbound" ? 0 : 1) -
-            (b.direction === "outbound" ? 0 : 1),
+          routeLabelCollator.compare(a.lineId, b.lineId) ||
+          (a.route.direction === "outbound" ? 0 : 1) -
+            (b.route.direction === "outbound" ? 0 : 1),
       )
+    return routeGroups.map(({ route }) => route)
   }
 
   async getUpcomingTripsForRoutesAtStops(
@@ -300,9 +321,13 @@ export class MobilityApiService implements FeedProvider {
 
     const now = this.dateTime.now().getTime()
     return routes.flatMap(({ routeId, stopId }) => {
+      const directionSuffix = routeId.match(directionRouteIdPattern)
+      const lineId = directionSuffix?.[1] ?? routeId
+      const outbound =
+        directionSuffix === null ? null : directionSuffix[2] === "outbound"
       const nearbyStop = nearbyStops.get(stopId)
       const line = nearbyStop?.lines?.find((candidate) => {
-        return String(candidate.id) === routeId
+        return String(candidate.id) === lineId
       })
       if (!nearbyStop || !line) {
         return []
@@ -312,9 +337,16 @@ export class MobilityApiService implements FeedProvider {
         (line.trips ?? []).map((trip) => [String(trip.id), trip]),
       )
       return (nearbyStop.arrivals ?? [])
-        .filter((arrival) => String(arrival.lineId) === routeId)
+        .filter((arrival) => String(arrival.lineId) === lineId)
         .flatMap((arrival) => {
           const trip = trips.get(String(arrival.tripId))
+          if (
+            outbound !== null &&
+            (!trip || (trip.isOutbound === true) !== outbound)
+          ) {
+            return []
+          }
+
           const buses = [
             ...(arrival.buses.next ? [arrival.buses.next] : []),
             ...(arrival.buses.future ?? []),
