@@ -2,15 +2,16 @@
 WITH route_stop_trips AS (
   SELECT
     routes.route_id,
+    routes.route_long_name,
     COALESCE(
       NULLIF(TRIM(routes.route_short_name), ''),
       NULLIF(TRIM(routes.route_long_name), ''),
       'Unnamed Route'
     ) AS route_name,
     routes.route_color,
+    stops.stop_name,
     stop_times.stop_sequence = trip_bounds.first_stop_sequence AS is_first_stop,
     stop_times.stop_sequence = trip_bounds.last_stop_sequence AS is_last_stop,
-    trips.direction_id::text AS direction_id,
     COALESCE(
       CASE
         WHEN stop_times.stop_headsign !~* '(^|[^[:alnum:]])CIVIS([^[:alnum:]]|$)'
@@ -25,6 +26,7 @@ WITH route_stop_trips AS (
   FROM "stop_times" stop_times
   INNER JOIN "trips" trips ON stop_times.trip_id = trips.trip_id
   INNER JOIN "routes" routes ON trips.route_id = routes.route_id
+  INNER JOIN "stops" stops ON stop_times.stop_id = stops.stop_id
   LEFT JOIN LATERAL (
     SELECT
       MIN(trip_stop_times.stop_sequence) AS first_stop_sequence,
@@ -42,41 +44,21 @@ WITH route_stop_trips AS (
     LIMIT 1
   ) terminal_stop ON true
   WHERE stop_times.stop_id = :stopId!
-),
-route_directions AS (
-  SELECT
-    route_id,
-    CASE
-      WHEN BOOL_OR(is_first_stop) AND NOT BOOL_OR(is_last_stop)
-        THEN 'outbound'
-      WHEN BOOL_OR(is_last_stop) AND NOT BOOL_OR(is_first_stop)
-        THEN 'inbound'
-    END AS preferred_direction
-  FROM route_stop_trips
-  GROUP BY route_id
-),
-classified_route_stop_trips AS (
-  SELECT
-    route_stop_trips.*,
-    CASE
-      WHEN is_first_stop THEN 'outbound'
-      WHEN is_last_stop THEN 'inbound'
-      WHEN direction_id IS NOT NULL THEN direction_id
-      ELSE COALESCE(route_directions.preferred_direction, 'route:' || route_stop_trips.route_id)
-    END AS service_direction
-  FROM route_stop_trips
-  INNER JOIN route_directions USING (route_id)
 )
 SELECT
   MIN(route_id) AS route_id,
   ARRAY_AGG(DISTINCT route_id ORDER BY route_id) AS route_ids,
   route_name,
+  route_long_name,
+  stop_name,
   route_color,
   CASE
-    WHEN service_direction IN ('outbound', 'inbound') THEN service_direction
+    WHEN BOOL_OR(is_first_stop) AND NOT BOOL_OR(is_last_stop) THEN 'outbound'
+    WHEN BOOL_OR(is_last_stop) AND NOT BOOL_OR(is_first_stop) THEN 'inbound'
     ELSE NULL
   END AS direction,
-  JSON_AGG(DISTINCT headsign) FILTER (WHERE headsign IS NOT NULL) AS headsigns
-FROM classified_route_stop_trips
-GROUP BY route_name, route_color, service_direction
-ORDER BY route_name, service_direction;
+  JSON_AGG(DISTINCT headsign ORDER BY headsign)
+    FILTER (WHERE headsign IS NOT NULL) AS headsigns
+FROM route_stop_trips
+GROUP BY route_id, route_name, route_long_name, route_color, stop_name
+ORDER BY route_name, route_id;

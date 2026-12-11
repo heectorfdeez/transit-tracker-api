@@ -20,11 +20,12 @@ feeds:
 
 You can find a full reference in the [YAML schema](../../schemas/feeds.schema.json).
 
-When listing routes that serve a stop, the API groups GTFS routes by their
-display name and direction at that stop. Grouped entries include `routeIds`
-with every underlying route ID; use those IDs when requesting schedules.
-The `direction` field is `outbound` when a trip starts at the stop and `inbound`
-when it ends there; it is null for trips that pass through.
+When listing routes that serve a stop, the API groups GTFS routes by display
+name and direction. It infers reverse directions from the endpoints in
+`route_long_name`; short-turn routes with destinations shared by a direction
+are grouped with it. The `direction` field is `outbound` or `inbound` when it
+can be inferred, otherwise null. Grouped entries include `routeIds` with every
+underlying route ID; use those IDs when requesting schedules.
 Headsigns come from GTFS `stop_headsign` or `trip_headsign`. If either contains
 the service label `CIVIS`, it is ignored and the final stop name is used as the
 destination instead. If both headsign fields are missing, the final stop name

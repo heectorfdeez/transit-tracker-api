@@ -69,28 +69,48 @@ describe("GtfsService", () => {
   })
 
   describe("getRoutesForStop", () => {
-    it("groups routes by line and direction and excludes CIVIS", async () => {
+    it("groups reverse route names into outbound and inbound services", async () => {
       db.query.mockResolvedValue({
         rows: [
           {
             route_id: "20T0017C7",
-            route_ids: ["20T0017C7", "20T0021C7"],
+            route_ids: ["20T0017C7"],
             route_name: "C7",
-            direction: "outbound",
+            route_long_name:
+              "Gijon (Sanz Crespo)                     -San Esteban",
+            stop_name: "Oviedo",
+            direction: "inbound",
             route_color: "#ED7D31",
-            headsigns: [
-              "San Esteban",
-              "Cudillero",
-              "Pravia",
-              "Trubia",
-              "CIVIS",
-            ],
+            headsigns: ["San Esteban", "CIVIS"],
           },
           {
             route_id: "20T0018C7",
-            route_ids: ["20T0018C7", "20T0022C7"],
+            route_ids: ["20T0018C7"],
             route_name: "C7",
-            direction: "inbound",
+            route_long_name:
+              "San Esteban                     -Gijon (Sanz Crespo)",
+            stop_name: "Oviedo",
+            direction: "outbound",
+            route_color: "#ED7D31",
+            headsigns: ["Oviedo", null],
+          },
+          {
+            route_id: "20T0021C7",
+            route_ids: ["20T0021C7"],
+            route_name: "C7",
+            route_long_name: "Oviedo                                  -Trubia",
+            stop_name: "Oviedo",
+            direction: null,
+            route_color: "#ED7D31",
+            headsigns: ["Cudillero", "Pravia", "Trubia"],
+          },
+          {
+            route_id: "20T0022C7",
+            route_ids: ["20T0022C7"],
+            route_name: "C7",
+            route_long_name: "Trubia                                  -Oviedo",
+            stop_name: "Oviedo",
+            direction: null,
             route_color: "#ED7D31",
             headsigns: ["Oviedo", null],
           },
@@ -117,7 +137,69 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v4-15211",
+        "testfeed-routesForStop-v5-15211",
+      )
+    })
+
+    it("merges short-turn routes with the same destination", async () => {
+      db.query.mockResolvedValue({
+        rows: [
+          {
+            route_id: "20T0009C4",
+            route_ids: ["20T0009C4"],
+            route_name: "C4",
+            route_long_name:
+              "Gijon (Sanz Crespo)                     -Cudillero",
+            stop_name: "Candás",
+            direction: "inbound",
+            route_color: "#E93CAC",
+            headsigns: ["Avilés", "Candás", "Cudillero", "Pravia"],
+          },
+          {
+            route_id: "20T0010C4",
+            route_ids: ["20T0010C4"],
+            route_name: "C4",
+            route_long_name:
+              "Cudillero                               -Gijon (Sanz Crespo)",
+            stop_name: "Candás",
+            direction: "outbound",
+            route_color: "#E93CAC",
+            headsigns: ["Gijón-Sanz Crespo"],
+          },
+          {
+            route_id: "20T0023C4",
+            route_ids: ["20T0023C4"],
+            route_name: "C4",
+            route_long_name: "Candás                                  -Aviles",
+            stop_name: "Candás",
+            direction: "outbound",
+            route_color: "#E93CAC",
+            headsigns: ["Avilés"],
+          },
+        ],
+        rowCount: 3,
+      })
+
+      await expect(gtfsService.getRoutesForStop("05211")).resolves.toEqual([
+        {
+          routeId: "20T0009C4",
+          routeIds: ["20T0009C4", "20T0023C4"],
+          name: "C4",
+          direction: "outbound",
+          color: "E93CAC",
+          headsigns: ["Avilés", "Candás", "Cudillero", "Pravia"],
+        },
+        {
+          routeId: "20T0010C4",
+          routeIds: ["20T0010C4"],
+          name: "C4",
+          direction: "inbound",
+          color: "E93CAC",
+          headsigns: ["Gijón-Sanz Crespo"],
+        },
+      ])
+      expect(cacheManager.get).toHaveBeenCalledWith(
+        "testfeed-routesForStop-v5-05211",
       )
     })
 
@@ -128,6 +210,8 @@ describe("GtfsService", () => {
             route_id: "20T0009C4",
             route_ids: ["20T0009C4"],
             route_name: "C4",
+            route_long_name: null,
+            stop_name: null,
             direction: null,
             route_color: "#E93CAC",
             headsigns: ["Avilés", "Cudillero", "Pravia", null],
@@ -147,7 +231,7 @@ describe("GtfsService", () => {
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v4-15410",
+        "testfeed-routesForStop-v5-15410",
       )
       const [query, parameters] = db.query.mock.calls[0]
       expect(query).not.toContain(":stopId!")

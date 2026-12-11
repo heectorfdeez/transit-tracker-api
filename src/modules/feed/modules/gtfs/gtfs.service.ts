@@ -48,6 +48,14 @@ type ITripUpdate = GtfsRt.ITripUpdate
 
 const SECONDS_PER_DAY = 24 * 60 * 60
 
+type RouteDirection = "outbound" | "inbound"
+
+interface RouteDirectionCandidate {
+  route: StopRoute
+  routeLongName: string | null
+  stopName: string | null
+}
+
 @RegisterFeedProvider("gtfs")
 export class GtfsService implements FeedProvider {
   private feedCode: string
@@ -283,7 +291,7 @@ export class GtfsService implements FeedProvider {
     stopId: string,
   ): Promise<ReadonlyArray<DeepReadonly<StopRoute>>> {
     return this.cache.cached(
-      `routesForStop-v4-${stopId}`,
+      `routesForStop-v5-${stopId}`,
       async () => {
         const routes = await listRoutesForStop.run(
           {
@@ -292,26 +300,238 @@ export class GtfsService implements FeedProvider {
           this.db,
         )
 
-        return routes.map<StopRoute>((route) => ({
-          routeId: route.route_id,
-          routeIds: route.route_ids,
-          color: route.route_color?.replaceAll("#", "").trim() || null,
-          name: route.route_name ?? "Unnamed Route",
-          direction: route.direction,
-          headsigns: (Array.isArray(route.headsigns) ? route.headsigns : [])
-            .filter(
-              (headsign): headsign is string =>
-                typeof headsign === "string" &&
-                headsign.trim() !== "" &&
-                !/\bCIVIS\b/i.test(headsign),
-            )
-            .map((headsign) =>
-              this.removeRouteNameFromHeadsign(route.route_name, headsign),
-            ),
+        const candidates = routes.map<RouteDirectionCandidate>((route) => ({
+          route: {
+            routeId: route.route_id,
+            routeIds: route.route_ids,
+            color: route.route_color?.replaceAll("#", "").trim() || null,
+            name: route.route_name ?? "Unnamed Route",
+            direction: route.direction,
+            headsigns: (Array.isArray(route.headsigns) ? route.headsigns : [])
+              .filter(
+                (headsign): headsign is string =>
+                  typeof headsign === "string" &&
+                  headsign.trim() !== "" &&
+                  !/\bCIVIS\b/i.test(headsign),
+              )
+              .map((headsign) =>
+                this.removeRouteNameFromHeadsign(route.route_name, headsign),
+              ),
+          },
+          routeLongName: route.route_long_name,
+          stopName: route.stop_name,
         }))
+
+        return this.groupRoutesByDirection(candidates)
       },
       ms("24h"),
     )
+  }
+
+  private parseRouteEndpoints(
+    routeLongName: string | null,
+  ): { origin: string; destination: string } | null {
+    const endpoints = routeLongName?.trim().match(/^(.+?)\s+-\s*(.+)$/)
+    if (!endpoints) {
+      return null
+    }
+
+    return {
+      origin: endpoints[1].trim(),
+      destination: endpoints[2].trim(),
+    }
+  }
+
+  private normalizeRouteEndpoint(value: string): string {
+    return value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "")
+  }
+
+  private groupRoutesByDirection(
+    candidates: RouteDirectionCandidate[],
+  ): StopRoute[] {
+    const candidatesByLine = new Map<string, RouteDirectionCandidate[]>()
+
+    for (const candidate of candidates) {
+      const { name, color } = candidate.route
+      const lineKey = JSON.stringify([name, color])
+      const lineCandidates = candidatesByLine.get(lineKey) ?? []
+      lineCandidates.push(candidate)
+      candidatesByLine.set(lineKey, lineCandidates)
+    }
+
+    const groupedRoutes = new Map<
+      string,
+      {
+        routeIds: Set<string>
+        name: string
+        color: string | null
+        direction: RouteDirection | null
+        headsigns: Set<string>
+      }
+    >()
+
+    for (const lineCandidates of candidatesByLine.values()) {
+      const routeDirections = new Map<string, RouteDirection>()
+      const directionHeadsigns = new Map<RouteDirection, Set<string>>([
+        ["outbound", new Set()],
+        ["inbound", new Set()],
+      ])
+      const pairedRouteIds = new Set<string>()
+
+      for (const candidate of lineCandidates) {
+        const routeId = candidate.route.routeId
+        if (pairedRouteIds.has(routeId)) {
+          continue
+        }
+
+        const endpoints = this.parseRouteEndpoints(candidate.routeLongName)
+        if (!endpoints) {
+          continue
+        }
+
+        const normalizedOrigin = this.normalizeRouteEndpoint(endpoints.origin)
+        const normalizedDestination = this.normalizeRouteEndpoint(
+          endpoints.destination,
+        )
+        const reverseCandidate = lineCandidates.find((other) => {
+          if (other.route.routeId === routeId) {
+            return false
+          }
+
+          const otherEndpoints = this.parseRouteEndpoints(other.routeLongName)
+          return (
+            otherEndpoints !== null &&
+            this.normalizeRouteEndpoint(otherEndpoints.origin) ===
+              normalizedDestination &&
+            this.normalizeRouteEndpoint(otherEndpoints.destination) ===
+              normalizedOrigin
+          )
+        })
+
+        if (!reverseCandidate) {
+          continue
+        }
+
+        const normalizedStopName = this.normalizeRouteEndpoint(
+          candidate.stopName ?? "",
+        )
+        let outboundCandidate: RouteDirectionCandidate
+        let inboundCandidate: RouteDirectionCandidate
+
+        if (normalizedStopName === normalizedOrigin) {
+          outboundCandidate = candidate
+          inboundCandidate = reverseCandidate
+        } else if (normalizedStopName === normalizedDestination) {
+          outboundCandidate = reverseCandidate
+          inboundCandidate = candidate
+        } else {
+          ;[outboundCandidate, inboundCandidate] = [
+            candidate,
+            reverseCandidate,
+          ].sort((a, b) => a.route.routeId.localeCompare(b.route.routeId))
+        }
+
+        routeDirections.set(outboundCandidate.route.routeId, "outbound")
+        routeDirections.set(inboundCandidate.route.routeId, "inbound")
+        pairedRouteIds.add(routeId)
+        pairedRouteIds.add(reverseCandidate.route.routeId)
+
+        for (const headsign of outboundCandidate.route.headsigns) {
+          directionHeadsigns
+            .get("outbound")!
+            .add(this.normalizeRouteEndpoint(headsign))
+        }
+        for (const headsign of inboundCandidate.route.headsigns) {
+          directionHeadsigns
+            .get("inbound")!
+            .add(this.normalizeRouteEndpoint(headsign))
+        }
+      }
+
+      for (const candidate of lineCandidates) {
+        const routeId = candidate.route.routeId
+        let direction: RouteDirection | null =
+          routeDirections.get(routeId) ?? null
+
+        if (!direction) {
+          const endpoints = this.parseRouteEndpoints(candidate.routeLongName)
+          if (endpoints) {
+            const normalizedStopName = this.normalizeRouteEndpoint(
+              candidate.stopName ?? "",
+            )
+            if (
+              normalizedStopName ===
+              this.normalizeRouteEndpoint(endpoints.origin)
+            ) {
+              direction = "outbound"
+            } else if (
+              normalizedStopName ===
+              this.normalizeRouteEndpoint(endpoints.destination)
+            ) {
+              direction = "inbound"
+            }
+          }
+        }
+
+        if (!direction) {
+          const headsigns = new Set(
+            candidate.route.headsigns.map((headsign) =>
+              this.normalizeRouteEndpoint(headsign),
+            ),
+          )
+          const score = (candidateDirection: RouteDirection) =>
+            Array.from(headsigns).filter((headsign) =>
+              directionHeadsigns.get(candidateDirection)!.has(headsign),
+            ).length
+          const outboundScore = score("outbound")
+          const inboundScore = score("inbound")
+
+          if (outboundScore > inboundScore) {
+            direction = "outbound"
+          } else if (inboundScore > outboundScore) {
+            direction = "inbound"
+          }
+        }
+
+        direction ??= candidate.route.direction ?? null
+        const routeIds = candidate.route.routeIds ?? [routeId]
+        const routeGroupKey = JSON.stringify([
+          candidate.route.name,
+          candidate.route.color,
+          direction,
+          direction ? null : routeId,
+        ])
+        const group = groupedRoutes.get(routeGroupKey) ?? {
+          routeIds: new Set<string>(),
+          name: candidate.route.name,
+          color: candidate.route.color,
+          direction,
+          headsigns: new Set<string>(),
+        }
+
+        routeIds.forEach((id) => group.routeIds.add(id))
+        candidate.route.headsigns.forEach((headsign) =>
+          group.headsigns.add(headsign),
+        )
+        groupedRoutes.set(routeGroupKey, group)
+      }
+    }
+
+    return Array.from(groupedRoutes.values()).map((group) => {
+      const routeIds = Array.from(group.routeIds).sort()
+      return {
+        routeId: routeIds[0],
+        routeIds,
+        name: group.name,
+        color: group.color,
+        direction: group.direction,
+        headsigns: Array.from(group.headsigns),
+      }
+    })
   }
 
   /**
