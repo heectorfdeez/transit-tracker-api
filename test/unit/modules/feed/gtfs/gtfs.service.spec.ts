@@ -94,6 +94,9 @@ describe("GtfsService", () => {
       expect(cacheManager.get).toHaveBeenCalledWith(
         "testfeed-routesForStop-v2-15410",
       )
+      const [query, parameters] = db.query.mock.calls[0]
+      expect(query).not.toContain(":stopId!")
+      expect(parameters).toEqual(["15410"])
     })
   })
 

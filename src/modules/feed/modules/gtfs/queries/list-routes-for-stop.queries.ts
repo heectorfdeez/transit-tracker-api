@@ -31,7 +31,7 @@ const listRoutesForStopIR: any = {
       name: "stopId",
       required: true,
       transform: { type: "scalar" },
-      locs: [{ a: 865, b: 872 }],
+      locs: [{ a: 810, b: 817 }],
     },
   ],
   statement:
