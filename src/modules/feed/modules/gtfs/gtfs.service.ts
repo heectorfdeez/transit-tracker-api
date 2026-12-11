@@ -283,7 +283,7 @@ export class GtfsService implements FeedProvider {
     stopId: string,
   ): Promise<ReadonlyArray<DeepReadonly<StopRoute>>> {
     return this.cache.cached(
-      `routesForStop-v2-${stopId}`,
+      `routesForStop-v3-${stopId}`,
       async () => {
         const routes = await listRoutesForStop.run(
           {
@@ -294,21 +294,19 @@ export class GtfsService implements FeedProvider {
 
         return routes.map<StopRoute>((route) => ({
           routeId: route.route_id,
+          routeIds: route.route_ids,
           color: route.route_color?.replaceAll("#", "").trim() || null,
-          name:
-            (!route.route_short_name || route.route_short_name.trim() === ""
-              ? route.route_long_name
-              : route.route_short_name) ?? "Unnamed Route",
+          name: route.route_name ?? "Unnamed Route",
+          direction: route.direction,
           headsigns: (Array.isArray(route.headsigns) ? route.headsigns : [])
             .filter(
               (headsign): headsign is string =>
-                typeof headsign === "string" && headsign.trim() !== "",
+                typeof headsign === "string" &&
+                headsign.trim() !== "" &&
+                !/\bCIVIS\b/i.test(headsign),
             )
             .map((headsign) =>
-              this.removeRouteNameFromHeadsign(
-                route.route_short_name,
-                headsign,
-              ),
+              this.removeRouteNameFromHeadsign(route.route_name, headsign),
             ),
         }))
       },

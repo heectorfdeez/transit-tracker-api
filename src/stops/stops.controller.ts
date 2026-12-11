@@ -9,6 +9,7 @@ import {
   ApiOperation,
   ApiParam,
   ApiProperty,
+  ApiPropertyOptional,
   ApiResponse,
 } from "@nestjs/swagger"
 import * as turf from "@turf/turf"
@@ -66,6 +67,13 @@ class StopRouteDto {
   })
   routeId!: string
 
+  @ApiPropertyOptional({
+    description:
+      "All underlying route IDs when multiple GTFS routes are grouped together",
+    example: ["train:20T0017C7", "train:20T0021C7"],
+  })
+  routeIds?: string[]
+
   @ApiProperty({
     required: true,
     description: "The name of the route",
@@ -81,6 +89,13 @@ class StopRouteDto {
     example: "FDB71A",
   })
   color!: string | null
+
+  @ApiPropertyOptional({
+    enum: ["outbound", "inbound"],
+    nullable: true,
+    description: "Whether the grouped trips start or end at this stop",
+  })
+  direction?: "outbound" | "inbound" | null
 
   @ApiProperty({
     required: true,

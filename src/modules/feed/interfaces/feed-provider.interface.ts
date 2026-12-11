@@ -31,8 +31,10 @@ export interface Stop {
 
 export interface StopRoute {
   routeId: string
+  routeIds?: readonly string[]
   name: string
   color: string | null
+  direction?: "outbound" | "inbound" | null
   headsigns: readonly string[]
 }
 

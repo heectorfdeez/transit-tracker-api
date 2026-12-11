@@ -155,6 +155,13 @@ export class AllFeedsService implements FeedProvider {
     return routes.map((route) => ({
       ...route,
       routeId: this.toGlobalId(feedCode, route.routeId),
+      ...(route.routeIds
+        ? {
+            routeIds: route.routeIds.map((routeId) =>
+              this.toGlobalId(feedCode, routeId),
+            ),
+          }
+        : {}),
     }))
   }
 

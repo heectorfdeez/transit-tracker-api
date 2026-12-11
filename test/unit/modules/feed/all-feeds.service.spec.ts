@@ -191,6 +191,7 @@ describe("AllFeedsService", () => {
       const routes: StopRoute[] = [
         {
           routeId: "route1",
+          routeIds: ["route1", "route1-alternate"],
           name: "Route 1",
           color: "FF0000",
           headsigns: ["Destination 1", "Destination 2"],
@@ -212,6 +213,10 @@ describe("AllFeedsService", () => {
       expect(mockFeedProvider1.getRoutesForStop).toHaveBeenCalledWith("stop123")
       expect(result).toHaveLength(2)
       expect(result[0].routeId).toBe("feed1:route1")
+      expect(result[0].routeIds).toEqual([
+        "feed1:route1",
+        "feed1:route1-alternate",
+      ])
       expect(result[1].routeId).toBe("feed1:route2")
     })
   })

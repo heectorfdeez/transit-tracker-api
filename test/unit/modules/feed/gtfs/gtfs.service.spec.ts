@@ -69,13 +69,66 @@ describe("GtfsService", () => {
   })
 
   describe("getRoutesForStop", () => {
+    it("groups routes by line and direction and excludes CIVIS", async () => {
+      db.query.mockResolvedValue({
+        rows: [
+          {
+            route_id: "20T0017C7",
+            route_ids: ["20T0017C7", "20T0021C7"],
+            route_name: "C7",
+            direction: "outbound",
+            route_color: "#ED7D31",
+            headsigns: [
+              "San Esteban",
+              "Cudillero",
+              "Pravia",
+              "Trubia",
+              "CIVIS",
+            ],
+          },
+          {
+            route_id: "20T0018C7",
+            route_ids: ["20T0018C7", "20T0022C7"],
+            route_name: "C7",
+            direction: "inbound",
+            route_color: "#ED7D31",
+            headsigns: ["Oviedo", null],
+          },
+        ],
+        rowCount: 2,
+      })
+
+      await expect(gtfsService.getRoutesForStop("15211")).resolves.toEqual([
+        {
+          routeId: "20T0017C7",
+          routeIds: ["20T0017C7", "20T0021C7"],
+          name: "C7",
+          direction: "outbound",
+          color: "ED7D31",
+          headsigns: ["San Esteban", "Cudillero", "Pravia", "Trubia"],
+        },
+        {
+          routeId: "20T0018C7",
+          routeIds: ["20T0018C7", "20T0022C7"],
+          name: "C7",
+          direction: "inbound",
+          color: "ED7D31",
+          headsigns: ["Oviedo"],
+        },
+      ])
+      expect(cacheManager.get).toHaveBeenCalledWith(
+        "testfeed-routesForStop-v3-15211",
+      )
+    })
+
     it("uses each trip's terminal stop when GTFS headsigns are missing", async () => {
       db.query.mockResolvedValue({
         rows: [
           {
             route_id: "20T0009C4",
-            route_short_name: "C4",
-            route_long_name: "Gijon-Sanz Crespo - Cudillero",
+            route_ids: ["20T0009C4"],
+            route_name: "C4",
+            direction: null,
             route_color: "#E93CAC",
             headsigns: ["Avilés", "Cudillero", "Pravia", null],
           },
@@ -86,13 +139,15 @@ describe("GtfsService", () => {
       await expect(gtfsService.getRoutesForStop("15410")).resolves.toEqual([
         {
           routeId: "20T0009C4",
+          routeIds: ["20T0009C4"],
           name: "C4",
+          direction: null,
           color: "E93CAC",
           headsigns: ["Avilés", "Cudillero", "Pravia"],
         },
       ])
       expect(cacheManager.get).toHaveBeenCalledWith(
-        "testfeed-routesForStop-v2-15410",
+        "testfeed-routesForStop-v3-15410",
       )
       const [query, parameters] = db.query.mock.calls[0]
       expect(query).not.toContain(":stopId!")

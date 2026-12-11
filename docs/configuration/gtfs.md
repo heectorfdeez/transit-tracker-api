@@ -20,9 +20,15 @@ feeds:
 
 You can find a full reference in the [YAML schema](../../schemas/feeds.schema.json).
 
-When listing routes that serve a stop, the API reports each route's GTFS
-`stop_headsign` or `trip_headsign`. If both are missing, it uses the name of
-the final stop in each trip as the destination.
+When listing routes that serve a stop, the API groups GTFS routes by their
+display name and direction at that stop. Grouped entries include `routeIds`
+with every underlying route ID; use those IDs when requesting schedules.
+The `direction` field is `outbound` when a trip starts at the stop and `inbound`
+when it ends there; it is null for trips that pass through.
+Headsigns come from GTFS `stop_headsign` or `trip_headsign`. If either contains
+the service label `CIVIS`, it is ignored and the final stop name is used as the
+destination instead. If both headsign fields are missing, the final stop name
+is also used.
 
 ## Static GTFS
 
