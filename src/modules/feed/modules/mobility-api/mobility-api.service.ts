@@ -198,7 +198,7 @@ export class MobilityApiService implements FeedProvider {
           Math.max(...stops.map((stop) => stop.latitude)),
         ] as BBox
       },
-      ms("24h"),
+      ms("30m"),
     )
   }
 

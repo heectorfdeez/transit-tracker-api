@@ -102,11 +102,16 @@ describe("MobilityApiService", () => {
   })
 
   it("uses the configured base path to fetch stops and calculate bounds", async () => {
-    const { service } = createService()
+    const { service, cacheable } = createService()
 
     await expect(service.getAgencyBounds()).resolves.toEqual([
       -5.6673507, 43.5313331, -5.6467741, 43.5383032,
     ])
+    expect(cacheable.set).toHaveBeenCalledWith(
+      "bus-agencyBounds",
+      expect.any(Array),
+      30 * 60 * 1000,
+    )
 
     const requestUrl = new URL(vi.mocked(fetch).mock.calls[0][0].toString())
     expect(requestUrl.origin).toBe("https://server-mobility.vercel.app")
