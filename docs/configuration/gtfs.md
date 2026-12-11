@@ -26,6 +26,8 @@ name and direction. It infers reverse directions from the endpoints in
 are grouped with it. The `direction` field is `outbound` or `inbound` when it
 can be inferred, otherwise null. Grouped entries include `routeIds` with every
 underlying route ID; use those IDs when requesting schedules.
+Routes are returned in name order (with numeric portions sorted naturally),
+and each route's headsigns are sorted alphabetically.
 Headsigns come from GTFS `stop_headsign` or `trip_headsign`. If either contains
 the service label `CIVIS`, it is ignored and the final stop name is used as the
 destination instead. If both headsign fields are missing, the final stop name

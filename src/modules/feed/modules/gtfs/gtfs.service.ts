@@ -47,6 +47,7 @@ const StopTimeScheduleRelationship =
 type ITripUpdate = GtfsRt.ITripUpdate
 
 const SECONDS_PER_DAY = 24 * 60 * 60
+const routeLabelCollator = new Intl.Collator("es", { numeric: true })
 
 type RouteDirection = "outbound" | "inbound"
 
@@ -291,7 +292,7 @@ export class GtfsService implements FeedProvider {
     stopId: string,
   ): Promise<ReadonlyArray<DeepReadonly<StopRoute>>> {
     return this.cache.cached(
-      `routesForStop-v5-${stopId}`,
+      `routesForStop-v6-${stopId}`,
       async () => {
         const routes = await listRoutesForStop.run(
           {
@@ -521,17 +522,25 @@ export class GtfsService implements FeedProvider {
       }
     }
 
-    return Array.from(groupedRoutes.values()).map((group) => {
-      const routeIds = Array.from(group.routeIds).sort()
-      return {
-        routeId: routeIds[0],
-        routeIds,
-        name: group.name,
-        color: group.color,
-        direction: group.direction,
-        headsigns: Array.from(group.headsigns),
-      }
-    })
+    return Array.from(groupedRoutes.values())
+      .map((group) => {
+        const routeIds = Array.from(group.routeIds).sort()
+        return {
+          routeId: routeIds[0],
+          routeIds,
+          name: group.name,
+          color: group.color,
+          direction: group.direction,
+          headsigns: Array.from(group.headsigns).sort((a, b) =>
+            routeLabelCollator.compare(a, b),
+          ),
+        }
+      })
+      .sort(
+        (a, b) =>
+          routeLabelCollator.compare(a.name, b.name) ||
+          routeLabelCollator.compare(a.routeId, b.routeId),
+      )
   }
 
   /**
