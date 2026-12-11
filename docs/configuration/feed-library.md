@@ -4,6 +4,19 @@ This is a library of feeds used in [Eastside Urbanism's API deployment](https://
 
 Some feeds require an API key. Where that's the case, the snippet uses a `YOUR_API_KEY` placeholder and the entry notes where to register for one.
 
+## Custom Mobility REST API
+
+The `server` provider connects to a self-hosted Mobility API. Its base URL must serve `GET /stops` and `GET /stops/nearby?latitude=...&longitude=...` and return a JSON object with a `data` array. Stop records need `id`, `description`, `latitude`, and `longitude`; nearby results can also include `lines` and realtime `arrivals`.
+
+```yaml
+feeds:
+  bus:
+    name: Bus
+    description: Bus
+    server:
+      url: https://your-server.example/api/bus
+```
+
 ## Puget Sound Region
 
 All transit agencies in the Puget Sound region.

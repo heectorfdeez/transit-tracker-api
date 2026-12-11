@@ -7,6 +7,7 @@ import { FeedSyncService } from "./feed-sync.service"
 import { FeedService } from "./feed.service"
 import { FeedsController } from "./feeds.controller"
 import { HafasModule } from "./modules/hafas/hafas.module"
+import { MobilityApiModule } from "./modules/mobility-api/mobility-api.module"
 import { MvgModule } from "./modules/mvg/mvg.module"
 
 @Module({
@@ -17,6 +18,7 @@ import { MvgModule } from "./modules/mvg/mvg.module"
     OneBusAwayModule,
     HafasModule,
     MvgModule,
+    MobilityApiModule,
   ],
   controllers: [FeedsController],
   providers: [FeedService, FeedSyncService],
