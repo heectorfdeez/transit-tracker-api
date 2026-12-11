@@ -28,7 +28,7 @@ const listRoutesForStopIR: any = {
       name: "stopId",
       required: true,
       transform: { type: "scalar" },
-      locs: [{ a: 1718, b: 1725 }],
+      locs: [{ a: 1642, b: 1649 }],
     },
   ],
   statement: `WITH route_stop_trips AS (
@@ -40,13 +40,9 @@ const listRoutesForStopIR: any = {
       'Unnamed Route'
     ) AS route_name,
     routes.route_color,
-    CASE
-      WHEN stop_times.stop_sequence = trip_bounds.first_stop_sequence
-        THEN 'outbound'
-      WHEN stop_times.stop_sequence = trip_bounds.last_stop_sequence
-        THEN 'inbound'
-      ELSE COALESCE(trips.direction_id::text, 'unknown')
-    END AS service_direction,
+    stop_times.stop_sequence = trip_bounds.first_stop_sequence AS is_first_stop,
+    stop_times.stop_sequence = trip_bounds.last_stop_sequence AS is_last_stop,
+    trips.direction_id::text AS direction_id,
     COALESCE(
       CASE
         WHEN stop_times.stop_headsign !~* '(^|[^[:alnum:]])CIVIS([^[:alnum:]]|$)'
@@ -78,6 +74,30 @@ const listRoutesForStopIR: any = {
     LIMIT 1
   ) terminal_stop ON true
   WHERE stop_times.stop_id = :stopId!
+),
+route_directions AS (
+  SELECT
+    route_id,
+    CASE
+      WHEN BOOL_OR(is_first_stop) AND NOT BOOL_OR(is_last_stop)
+        THEN 'outbound'
+      WHEN BOOL_OR(is_last_stop) AND NOT BOOL_OR(is_first_stop)
+        THEN 'inbound'
+    END AS preferred_direction
+  FROM route_stop_trips
+  GROUP BY route_id
+),
+classified_route_stop_trips AS (
+  SELECT
+    route_stop_trips.*,
+    CASE
+      WHEN is_first_stop THEN 'outbound'
+      WHEN is_last_stop THEN 'inbound'
+      WHEN direction_id IS NOT NULL THEN direction_id
+      ELSE COALESCE(route_directions.preferred_direction, 'route:' || route_stop_trips.route_id)
+    END AS service_direction
+  FROM route_stop_trips
+  INNER JOIN route_directions USING (route_id)
 )
 SELECT
   MIN(route_id) AS route_id,
@@ -89,7 +109,7 @@ SELECT
     ELSE NULL
   END AS direction,
   JSON_AGG(DISTINCT headsign) FILTER (WHERE headsign IS NOT NULL) AS headsigns
-FROM route_stop_trips
+FROM classified_route_stop_trips
 GROUP BY route_name, route_color, service_direction
 ORDER BY route_name, service_direction`,
 }
