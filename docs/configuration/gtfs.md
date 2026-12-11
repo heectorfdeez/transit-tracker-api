@@ -20,6 +20,10 @@ feeds:
 
 You can find a full reference in the [YAML schema](../../schemas/feeds.schema.json).
 
+When listing routes that serve a stop, the API reports each route's GTFS
+`stop_headsign` or `trip_headsign`. If both are missing, it uses the name of
+the final stop in each trip as the destination.
+
 ## Static GTFS
 
 ### Feed Sync
@@ -121,19 +125,19 @@ feeds:
         url: https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip
       rtTripUpdates:
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace
-          routeIds: ["A","C","E","H"]
+          routeIds: ["A", "C", "E", "H"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm
-          routeIds: ["B","D","F","FX","M","FS"]
+          routeIds: ["B", "D", "F", "FX", "M", "FS"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g
           routeIds: ["G"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz
-          routeIds: ["J","Z"]
+          routeIds: ["J", "Z"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw
-          routeIds: ["N","Q","R","W"]
+          routeIds: ["N", "Q", "R", "W"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l
           routeIds: ["L"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs
-          routeIds: ["1","2","3","4","5","6","6X","7","7X","GS"]
+          routeIds: ["1", "2", "3", "4", "5", "6", "6X", "7", "7X", "GS"]
         - url: https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si
           routeIds: ["SI"]
 ```

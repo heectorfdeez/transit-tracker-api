@@ -68,6 +68,35 @@ describe("GtfsService", () => {
     expect(cacheManager.delete).toHaveBeenCalledWith("testfeed-lastSync")
   })
 
+  describe("getRoutesForStop", () => {
+    it("uses each trip's terminal stop when GTFS headsigns are missing", async () => {
+      db.query.mockResolvedValue({
+        rows: [
+          {
+            route_id: "20T0009C4",
+            route_short_name: "C4",
+            route_long_name: "Gijon-Sanz Crespo - Cudillero",
+            route_color: "#E93CAC",
+            headsigns: ["Avilés", "Cudillero", "Pravia", null],
+          },
+        ],
+        rowCount: 1,
+      })
+
+      await expect(gtfsService.getRoutesForStop("15410")).resolves.toEqual([
+        {
+          routeId: "20T0009C4",
+          name: "C4",
+          color: "E93CAC",
+          headsigns: ["Avilés", "Cudillero", "Pravia"],
+        },
+      ])
+      expect(cacheManager.get).toHaveBeenCalledWith(
+        "testfeed-routesForStop-v2-15410",
+      )
+    })
+  })
+
   describe("getScheduleForRouteAtStop", () => {
     it("caches the schedule for a route-stop pair", async () => {
       db.query.mockResolvedValue({ rows: [{ trip_id: "G1" }], rowCount: 1 })
